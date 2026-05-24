@@ -5,80 +5,120 @@ import matplotlib.pyplot as plt
 import missingno as msno
 from sklearn.impute import SimpleImputer
 import time
+import time
 
-# ==========================
+# =========================
 # Завдання 1
-# ==========================
+# Читання частинами (chunksize)
+# =========================
 
-data = {
-    'TransactionID': [501, 502, 503, 504, 505],
-    'TransactionDate': [
-        '2023-12-01',
-        '31/12/2023',
-        'December 15, 2023',
-        '2023/12/20',
-        '2023-13-01'
-    ]
-}
+file_path = "homework.csv"
 
-transactions_df = pd.DataFrame(data)
+chunk_size = 10000
 
-transactions_df['TransactionDate'] = pd.to_datetime(
-    transactions_df['TransactionDate'],
-    errors='coerce',
-    dayfirst=True
-)
+total_sum = 0
+total_count = 0
 
-transactions_df['Year'] = transactions_df['TransactionDate'].dt.year
-transactions_df['Month'] = transactions_df['TransactionDate'].dt.month
+# Читаємо файл частинами
+for chunk in pd.read_csv(file_path, chunksize=chunk_size):
+    total_sum += chunk["Price"].sum()
+    total_count += chunk["Price"].count()
 
-print("Завдання 1:")
-print(transactions_df)
+average_price = total_sum / total_count
+
+print("Середня ціна:", average_price)
 
 
 # =========================
 # Завдання 2
+# Оптимізація типів даних (dtype)
 # =========================
 
-timestamps_df = pd.DataFrame({
-    'TimestampID': [601, 602, 603, 604],
-    'UnixTimestamp': [1704067200, 1704153600, 1704240000, 1704326400]
-})
+start = time.time()
 
-# Конвертація Unix Timestamp у datetime
-timestamps_df['Datetime'] = pd.to_datetime(
-    timestamps_df['UnixTimestamp'],
-    unit='s'
+df_default = pd.read_csv(file_path)
+
+end = time.time()
+
+default_time = end - start
+
+default_memory = df_default.memory_usage(deep=True).sum() / 1024**2
+
+print("\n=== Без оптимізації ===")
+print(f"Час читання: {default_time:.4f} секунд")
+print(f"Використання пам'яті: {default_memory:.2f} MB")
+
+print(df_default.dtypes)
+
+optimized_dtypes = {
+    "CustomerID": "int32",
+    "Quantity": "int16",
+    "Price": "float32"
+}
+
+start = time.time()
+
+df_optimized = pd.read_csv(
+    file_path,
+    dtype=optimized_dtypes
 )
 
-timestamps_df['Year'] = timestamps_df['Datetime'].dt.year
-timestamps_df['Month'] = timestamps_df['Datetime'].dt.month
-timestamps_df['Day'] = timestamps_df['Datetime'].dt.day
-timestamps_df['Hour'] = timestamps_df['Datetime'].dt.hour
+end = time.time()
 
-print("\nЗавдання 2:")
-print(timestamps_df)
+optimized_time = end - start
+
+optimized_memory = (
+    df_optimized.memory_usage(deep=True).sum() / 1024**2
+)
+
+print("\n=== Після оптимізації ===")
+print(f"Час читання: {optimized_time:.4f} секунд")
+print(f"Використання пам'яті: {optimized_memory:.2f} MB")
+
+print(df_optimized.dtypes)
 
 
-# ==========================
+# =========================
 # Завдання 3
-# ==========================
+# Конвертація у Parquet
+# =========================
 
-dates_df = pd.DataFrame({
-    'EntryID': [701, 702, 703, 704, 705],
-    'DateString': [
-        '2024-02-30',
-        '02/28/2024',
-        '2024/03/15',
-        'March 32, 2024',
-        '2024-04-10'
-    ]
-})
+parquet_file = "homework.parquet"
 
-dates_df['ConvertedDate'] = pd.to_datetime(
-    dates_df['DateString'],
-    errors='coerce'
+df_optimized.to_parquet(
+    parquet_file,
+    engine="pyarrow",
+    index=False
 )
 
-print("\nЗавдання 3:")
-print(dates_df)
+print("\nФайл успішно збережено у форматі Parquet")
+
+start = time.time()
+
+csv_df = pd.read_csv(
+    file_path,
+    dtype=optimized_dtypes
+)
+
+csv_time = time.time() - start
+
+csv_memory = csv_df.memory_usage(deep=True).sum() / 1024**2
+
+start = time.time()
+
+parquet_df = pd.read_parquet(parquet_file)
+
+parquet_time = time.time() - start
+
+parquet_memory = (
+    parquet_df.memory_usage(deep=True).sum() / 1024**2
+)
+
+
+print("\n=== Порівняння CSV vs Parquet ===")
+
+print(f"CSV час читання: {csv_time:.4f} секунд")
+print(f"CSV пам'ять: {csv_memory:.2f} MB")
+
+print(f"Parquet час читання: {parquet_time:.4f} секунд")
+print(f"Parquet пам'ять: {parquet_memory:.2f} MB")
